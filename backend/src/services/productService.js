@@ -315,7 +315,9 @@ class ProductService {
     if (safeUpdate.stockCount !== undefined && safeUpdate.stockCount !== '') {
       safeUpdate.stockCount = Number(safeUpdate.stockCount);
       if (safeUpdate.inStock === undefined) {
-        safeUpdate.inStock = safeUpdate.stockCount > 0;
+        // a switched-off product stays off: admin must not show "Active" while customers can't see it
+        const status = safeUpdate.status || product.status;
+        safeUpdate.inStock = safeUpdate.stockCount > 0 && status !== 'INACTIVE';
       }
     }
     if (safeUpdate.isBestseller !== undefined) {

@@ -113,7 +113,7 @@ export default function AdminProducts() {
         showFeedback('success', `"${data.name || editingProduct.name}" updated successfully! Changes are live on the store.`);
       } else {
         await addProduct(data);
-        showFeedback('success', `"${data.name}" added to catalog! ${data.isBestseller ? 'Automatically featured in Bestsellers.' : 'Live on user app.'}`);
+        showFeedback('success', `"${data.name}" added to catalog! Live on user app.`);
       }
       setIsAddModalOpen(false);
       setEditingProduct(null);
@@ -366,7 +366,7 @@ export default function AdminProducts() {
                               )}
                             </div>
                             <div className="flex items-center gap-2 flex-wrap mt-0.5">
-                              <span className="text-xs text-stone-400 font-normal">{p.flavor || p.subtitle || 'Dry fruit'} • {p.weight || '1 kg'}</span>
+                              <span className="text-xs text-stone-400 font-normal">{[p.flavor || p.subtitle, p.weight || '1 kg'].filter(Boolean).join(' • ')}</span>
                               {p.gallery && p.gallery.length > 1 && (
                                 <span className="inline-flex items-center gap-1 text-[length:calc(10px*var(--fs))] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
                                   <ImageIcon className="w-2.5 h-2.5 text-emerald-600" />

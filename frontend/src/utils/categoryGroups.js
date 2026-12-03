@@ -47,3 +47,34 @@ export const groupOfProduct = (product, categories = []) => {
 /** Readable category name for a product (falls back to the raw slug). */
 export const categoryNameOfProduct = (product, categories = []) =>
   categoryOfProduct(product, categories)?.name || String(product?.category || '').replace(/-/g, ' ');
+
+/** Where products of a hidden or deleted category go on pages that show everything. */
+export const OTHER_SECTION = { id: 'other', label: 'Other Products' };
+
+/**
+ * Splits products (and unpriced listings) into the store sections, in storefront order, so a page
+ * showing everything never mixes one section with another. A product whose category is hidden or
+ * deleted goes to "Other Products", never into Dry Fruits.
+ */
+export const splitIntoSections = (products = [], categories = [], listings = []) => {
+  // categories not loaded: nothing to split by
+  if (!categories.length) {
+    return products.length || listings.length ? [{ id: 'all', label: '', categories: [], items: products, listings }] : [];
+  }
+  const buckets = new Map(
+    [...CATEGORY_GROUPS, OTHER_SECTION].map((g) => [g.id, { ...g, categories: [], items: [], listings: [] }])
+  );
+  categories.forEach((c) => buckets.get(groupOf(c)).categories.push(c));
+  products.forEach((p) => {
+    const cat = categoryOfProduct(p, categories);
+    buckets.get(cat ? groupOf(cat) : OTHER_SECTION.id).items.push(p);
+  });
+  listings.forEach((c) => buckets.get(groupOf(c)).listings.push(c));
+  return [...buckets.values()].filter((s) => s.items.length || s.listings.length);
+};
+
+const plainName = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** The category whose name is the same as this text, ignoring capitals, spaces and punctuation. */
+export const categoryNamed = (text, categories = []) =>
+  plainName(text) ? (categories || []).find((c) => plainName(c.name) === plainName(text)) : undefined;

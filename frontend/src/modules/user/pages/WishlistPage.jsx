@@ -9,6 +9,7 @@ import {
 import { useWishlist } from '../../../context/WishlistContext';
 import { useCart } from '../../../context/CartContext';
 import { useAdmin } from '../../../context/AdminContext';
+import { categoryOfProduct, groupOf, splitIntoSections } from '../../../utils/categoryGroups';
 import { resolveProductImage } from '../../../utils/productImage';
 import { unitWeightLabel } from '../../../utils/units';
 
@@ -16,7 +17,7 @@ export default function WishlistPage() {
   const navigate = useNavigate();
   const { wishlist, wishlistItems, toggleWishlist, clearWishlist, wishlistCount, isLoading } = useWishlist();
   const { addToCart, itemCount } = useCart();
-  const { products: PRODUCTS } = useAdmin();
+  const { products: PRODUCTS, categories = [] } = useAdmin();
 
   // Find products that are currently in the wishlist (supporting ID, _id, and slug matching)
   const matchedFromCatalog = (PRODUCTS || []).filter(p => {
@@ -38,13 +39,17 @@ export default function WishlistPage() {
 
   const wishlistedProducts = [...matchedFromCatalog, ...additionalFromBackend];
 
-  // Similar products to recommend when empty or below
-  const recommendedProducts = (PRODUCTS || []).filter(p => {
+  // Suggestions come from one section only (that of a saved item), so sections never mix
+  const notSaved = (PRODUCTS || []).filter(p => {
     const pid = String(p.id || p._id || '');
     const slug = String(p.slug || '');
     const isSaved = (pid && wishlist.includes(pid)) || (slug && wishlist.includes(slug));
     return !isSaved;
-  }).slice(0, 6);
+  });
+  const savedCategory = wishlistedProducts.map((p) => categoryOfProduct(p, categories)).find(Boolean);
+  const suggestionSections = splitIntoSections(notSaved, categories);
+  const suggestion = suggestionSections.find((s) => savedCategory && s.id === groupOf(savedCategory)) || suggestionSections[0];
+  const recommendedProducts = (suggestion?.items || []).slice(0, 6);
 
   const handleMoveAllToCart = () => {
     wishlistedProducts.forEach(product => {
@@ -289,9 +294,9 @@ export default function WishlistPage() {
             <div className="mb-3 sm:mb-5 flex items-center justify-between">
               <div>
                 <span className="text-[length:calc(10px*var(--fs))] sm:text-[length:calc(11px*var(--fs))] uppercase tracking-widest text-[color:var(--brand-primary-lighter)] font-bold">RECOMMENDED FOR YOU</span>
-                <h3 className="font-serif text-base sm:text-2xl font-bold text-[color:var(--brand-primary)] mt-0.5">Popular dry fruits</h3>
+                <h3 className="font-serif text-base sm:text-2xl font-bold text-[color:var(--brand-primary)] mt-0.5">{suggestion?.label ? `More in ${suggestion.label}` : 'More products'}</h3>
               </div>
-              <Link to="/shop" className="text-xs font-bold text-[color:var(--brand-accent-dark)] hover:underline">
+              <Link to={suggestion && !['all', 'other'].includes(suggestion.id) ? `/shop?group=${suggestion.id}` : '/shop'} className="text-xs font-bold text-[color:var(--brand-accent-dark)] hover:underline">
                 View All →
               </Link>
             </div>

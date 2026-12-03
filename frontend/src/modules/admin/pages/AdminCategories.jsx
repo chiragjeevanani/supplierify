@@ -58,11 +58,11 @@ export default function AdminCategories() {
   // Modal states
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState(null);
-  const [newCategoryGroup, setNewCategoryGroup] = useState('dry-fruits');
+  const [newCategoryGroup, setNewCategoryGroup] = useState('');
 
   const openNewCategory = (groupId) => {
     setEditingCategory(null);
-    setNewCategoryGroup(groupId && groupId !== 'all' ? groupId : 'dry-fruits');
+    setNewCategoryGroup(groupId && groupId !== 'all' ? groupId : '');
     setIsCategoryModalOpen(true);
   };
 

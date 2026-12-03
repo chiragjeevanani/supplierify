@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Search, X } from 'lucide-react';
-import { CATEGORY_GROUPS, groupOf, productInCategory } from '../../../utils/categoryGroups';
+import { CATEGORY_GROUPS, groupOf, productInCategory, splitIntoSections } from '../../../utils/categoryGroups';
 
 import ProductCard from '../components/ProductCard';
 import ListingCard from '../components/ListingCard';
@@ -10,6 +10,7 @@ import { useStoreRules } from '../../../hooks/useStoreRules';
 import { resolveOptimizedProductImage } from '../../../utils/productImage';
 
 const PAGE_SIZE = 12;
+const SECTION_PREVIEW = 8; // products per section on "All Products" before "View all"
 
 const SORTS = [
   { value: 'featured', label: 'Featured' },
@@ -39,7 +40,7 @@ export default function ShopPage() {
   useEffect(() => {
     setVisible(PAGE_SIZE);
     window.scrollTo({ top: 0 });
-  }, [activeCategory, searchQuery, sortBy]);
+  }, [activeCategory, activeGroupParam, searchQuery, sortBy]);
 
   const categories = useMemo(() => {
     const rank = (c) => (Number.isFinite(Number(c.sortOrder ?? c.order)) ? Number(c.sortOrder ?? c.order) : 9999);
@@ -103,6 +104,10 @@ export default function ShopPage() {
       !products.some((p) => productInCategory(p, c)) &&
       (!q || `${c.name} ${c.description || ''}`.toLowerCase().includes(q)));
   }, [products, categories, visibleCategories, activeCategory, searchQuery, stillLoading, productsError]);
+
+  // "All" shows one block per section, so metals, garments and dry fruits never mix
+  const showSections = activeCategory === 'all' && !activeGroup;
+  const sections = showSections ? splitIntoSections(results, categories, listings) : [];
 
   const selectGroup = (id) => {
     const next = {};
@@ -243,6 +248,7 @@ export default function ShopPage() {
       </div>
 
       {/* Category pills (of the selected section) */}
+      {!showSections && (
       <div className="flex gap-2 overflow-x-auto pb-2 -mx-1 px-1 mb-3" role="tablist" aria-label="Categories">
         {[{ slug: 'all', name: 'All' }, ...visibleCategories].map((c) => {
           const on = activeCategory === c.slug;
@@ -263,6 +269,7 @@ export default function ShopPage() {
           );
         })}
       </div>
+      )}
 
       {searchQuery && (
         <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-[color:var(--brand-accent)]/15 text-[color:var(--brand-accent-darker)] px-3 py-1.5 text-sm font-semibold">
@@ -280,6 +287,74 @@ export default function ShopPage() {
           <button onClick={clearFilters} className="mt-4 rounded-lg bg-[color:var(--brand-primary)] text-white font-bold px-5 py-2.5 text-sm">
             Show all products
           </button>
+        </div>
+      ) : showSections ? (
+        <div className="space-y-10 mt-2">
+          {sections.map((s) => {
+            const isStoreSection = CATEGORY_GROUPS.some((g) => g.id === s.id);
+            // search results and products outside the sections are all shown
+            const shown = !searchQuery && isStoreSection ? s.items.slice(0, SECTION_PREVIEW) : s.items;
+            const chips = s.categories.filter((c) => s.items.some((p) => productInCategory(p, c)));
+            return (
+              <section key={s.id} aria-label={s.label || 'Products'}>
+                {s.label && (
+                  <div className="flex items-center justify-between gap-3 mb-3 pb-2 border-b-2 border-[color:var(--brand-primary)]">
+                    <h3 className="font-serif text-xl sm:text-2xl font-bold text-[color:var(--brand-primary)]">
+                      {s.label}
+                      {s.items.length > 0 && <span className="ml-2 font-sans text-xs font-semibold text-stone-500">{s.items.length} product{s.items.length === 1 ? '' : 's'}</span>}
+                    </h3>
+                    {isStoreSection && (
+                      <button type="button" onClick={() => selectGroup(s.id)} className="shrink-0 text-xs font-bold underline text-[color:var(--brand-primary)]">
+                        View all {s.label}
+                      </button>
+                    )}
+                  </div>
+                )}
+                {chips.length > 1 && (
+                  <div className="flex gap-2 overflow-x-auto pb-2 mb-2 -mx-1 px-1">
+                    {chips.map((c) => (
+                      <button
+                        key={c.slug}
+                        type="button"
+                        onClick={() => selectCategory(c.slug)}
+                        className="shrink-0 rounded-full bg-white border border-[color:var(--brand-border-strong)] px-3 py-1 text-xs font-semibold text-[color:var(--brand-primary)] hover:border-[color:var(--brand-accent)]"
+                      >
+                        {c.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {shown.length > 0 && (
+                  <div className="grid grid-cols-1 min-[540px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
+                    {shown.map((p, i) => (
+                      <ProductCard key={p._id || p.id || p.slug} product={p} priority={i < 2} />
+                    ))}
+                  </div>
+                )}
+                {shown.length < s.items.length && (
+                  <div className="text-center mt-4">
+                    <button
+                      type="button"
+                      onClick={() => selectGroup(s.id)}
+                      className="rounded-lg border border-[color:var(--brand-primary)] text-[color:var(--brand-primary)] font-bold px-6 py-2.5 text-sm hover:bg-[color:var(--brand-primary)] hover:text-white transition-colors"
+                    >
+                      View all {s.items.length} in {s.label}
+                    </button>
+                  </div>
+                )}
+                {s.listings.length > 0 && (
+                  <div className={shown.length > 0 ? 'mt-4' : ''} aria-label="Listings" role="group">
+                    <p className="text-sm text-stone-600 mb-3">Message us on WhatsApp to order these.</p>
+                    <div className="grid grid-cols-1 min-[540px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
+                      {s.listings.map((c) => (
+                        <ListingCard key={c._id || c.id || c.slug} category={c} />
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </section>
+            );
+          })}
         </div>
       ) : (
         <>

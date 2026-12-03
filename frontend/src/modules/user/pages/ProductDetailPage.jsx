@@ -19,7 +19,7 @@ import { useStoreRules, getMinQty } from '../../../hooks/useStoreRules';
 import { buildProductEnquiry, buildWhatsAppUrl } from '../../../utils/whatsapp';
 import KgStepper from '../components/KgStepper';
 import { unitOf, unitWeightLabel, unitText, perUnit, qtyWithUnit } from '../../../utils/units';
-import { isFoodProduct } from '../../../utils/categoryGroups';
+import { isFoodProduct, categoryOfProduct, groupOf, groupLabel } from '../../../utils/categoryGroups';
 
 export default function ProductDetailPage() {
   const { id, slug } = useParams();
@@ -262,8 +262,17 @@ export default function ProductDetailPage() {
     (ALL_CATEGORIES || []).find((c) => c.slug === product.category)?.name ||
     String(product.category || '').replace(/-/g, ' ');
 
+  // Similar = same category first, then the rest of the same section. Never another section.
+  const ownCategory = categoryOfProduct(product, ALL_CATEGORIES);
+  const ownSection = ownCategory ? groupOf(ownCategory) : '';
   const similarProducts = PRODUCTS
-    .filter(p => p.id !== product.id && (p.category === product.category || p.isBestseller))
+    .filter((p) => {
+      if ((p._id || p.id) === (product._id || product.id)) return false;
+      if (p.category === product.category) return true;
+      const cat = categoryOfProduct(p, ALL_CATEGORIES);
+      return Boolean(ownSection && cat && groupOf(cat) === ownSection);
+    })
+    .sort((a, b) => Number(b.category === product.category) - Number(a.category === product.category))
     .slice(0, 4);
 
   return (
@@ -677,13 +686,14 @@ export default function ProductDetailPage() {
         </div>
 
         {/* SIMILAR PRODUCTS / RELATED PRODUCTS */}
-        <section className="mt-14 sm:mt-20">
+        {similarProducts.length > 0 && (
+        <section className="mt-14 sm:mt-20" aria-label="Similar products">
           <div className="flex items-center justify-between mb-8">
             <div>
-              <span className="text-xs uppercase tracking-widest text-[color:var(--brand-primary-lighter)] font-bold">PAIR & ENJOY</span>
+              <span className="text-xs uppercase tracking-widest text-[color:var(--brand-primary-lighter)] font-bold">{ownSection ? groupLabel(ownSection) : 'MORE LIKE THIS'}</span>
               <h3 className="font-serif text-2xl sm:text-3xl font-bold text-[color:var(--brand-primary)]">Similar Products</h3>
             </div>
-            <Link to="/shop" className="text-xs font-bold uppercase tracking-wider text-[color:var(--brand-primary)] hover:text-[color:var(--brand-accent)] flex items-center gap-1">
+            <Link to={ownSection ? `/shop?group=${ownSection}` : '/shop'} className="text-xs font-bold uppercase tracking-wider text-[color:var(--brand-primary)] hover:text-[color:var(--brand-accent)] flex items-center gap-1">
               <span>View All</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
@@ -691,10 +701,11 @@ export default function ProductDetailPage() {
 
           <div className="grid grid-cols-1 min-[540px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
             {similarProducts.map(p => (
-              <ProductCard key={p.id} product={p} />
+              <ProductCard key={p._id || p.id} product={p} />
             ))}
           </div>
         </section>
+        )}
 
       </main>
 

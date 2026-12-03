@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { X, Check, UploadCloud, Image as ImageIcon, Trash2, Plus, RefreshCw, Star, Loader2, Cloud, Sparkles, Layers } from 'lucide-react';
 
 import { CATEGORIES } from '../../../data/categories';
-import { CATEGORY_GROUPS, groupOf, defaultUnitForGroup } from '../../../utils/categoryGroups';
+import { CATEGORY_GROUPS, groupOf, groupLabel, defaultUnitForGroup, categoryNamed } from '../../../utils/categoryGroups';
 import { UNITS, unitOf, unitText } from '../../../utils/units';
 import { useAdmin } from '../../../context/AdminContext';
 import { uploadApi } from '../../../utils/api';
@@ -13,8 +13,8 @@ import { MAX_PRODUCT_PHOTOS } from '../../../utils/listings';
 const EMPTY_PRODUCT = {
   name: '',
   tagline: '',
-  category: 'almonds-nuts',
-  isBestseller: true,
+  category: '', // the admin has to choose it, so items are not filed in the wrong place by accident
+  isBestseller: false,
   price: '',
   oldPrice: '',
   discountPercent: 0,
@@ -26,7 +26,7 @@ const EMPTY_PRODUCT = {
   lengthCm: '',
   breadthCm: '',
   heightCm: '',
-  badge: 'BESTSELLER',
+  badge: '',
   image: '',
   gallery: [],
   description: '',
@@ -127,8 +127,8 @@ export default function AddProductModal({ isOpen, onClose, onSave, initialData =
           variants: mappedVariants
         });
       } else {
-        const first = categoryFor(defaultCategory) || allCategories?.[0];
-        const defaultCat = first?.slug || first?.id || 'almonds-nuts';
+        const first = categoryFor(defaultCategory);
+        const defaultCat = first?.slug || first?.id || '';
         setFormData({
           ...EMPTY_PRODUCT,
           category: defaultCat,
@@ -146,7 +146,9 @@ export default function AddProductModal({ isOpen, onClose, onSave, initialData =
             }));
             setPhotoNote('The old photo of this item is missing. Please add the photos again.');
           };
-          probe.src = resolveProductImage(prefill.image);
+          // ask the server again: a copy saved in the browser would hide that the file is gone
+          const src = resolveProductImage(prefill.image);
+          probe.src = `${src}${src.includes('?') ? '&' : '?'}check=${Date.now()}`;
         }
       }
       setActiveTab('basic');
@@ -352,6 +354,11 @@ export default function AddProductModal({ isOpen, onClose, onSave, initialData =
       alert('Please enter a product name.');
       return;
     }
+    const chosen = categoryFor(formData.category);
+    if (!formData.category) {
+      alert('Please choose a category.');
+      return;
+    }
     const priceNum = Number(formData.price);
     if (isNaN(priceNum) || priceNum <= 0) {
       alert('Please enter a valid selling price greater than 0.');
@@ -389,6 +396,14 @@ export default function AddProductModal({ isOpen, onClose, onSave, initialData =
       return;
     }
 
+    // "Ladies Jeans" filed under "Ladies Garments" while a "Ladies Jeans" category exists
+    const namesake = categoryNamed(formData.name, allCategories);
+    if (chosen && namesake && namesake !== chosen && !categoryNamed(formData.name, [chosen]) && !window.confirm(
+      `There is a category called "${namesake.name}", but you chose "${chosen.name}".\n\nPress OK to save it in "${chosen.name}", or Cancel to go back and change the category.`
+    )) {
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const primaryImg = (typeof formData.image === 'string' && formData.image && !formData.image.startsWith('data:'))
@@ -402,7 +417,7 @@ export default function AddProductModal({ isOpen, onClose, onSave, initialData =
       const payload = {
         name: formData.name.trim(),
         tagline: formData.tagline || '',
-        category: formData.category || 'almonds-nuts',
+        category: formData.category,
         flavor: formData.flavor || '',
         price: priceNum,
         oldPrice: Number(formData.oldPrice || 0),
@@ -520,7 +535,7 @@ export default function AddProductModal({ isOpen, onClose, onSave, initialData =
                       garments: "e.g. Men's Round Neck T-shirt",
                       metals: 'e.g. Copper Wire Scrap',
                       'household-furniture': 'e.g. Three Seater Sofa'
-                    }[groupOf(categoryFor(formData.category))] || 'e.g. California Almonds'}
+                    }[categoryFor(formData.category) ? groupOf(categoryFor(formData.category)) : ''] || 'e.g. California Almonds'}
                     className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-lg border border-stone-300 focus:outline-none focus:border-[color:var(--brand-primary)] focus:ring-1 focus:ring-[color:var(--brand-primary)]"
                   />
                 </div>
@@ -529,6 +544,7 @@ export default function AddProductModal({ isOpen, onClose, onSave, initialData =
                 <div>
                   <label className="block text-xs sm:text-[length:calc(13px*var(--fs))] font-bold text-stone-800 mb-1">Category *</label>
                   <select
+                    required
                     value={formData.category}
                     onChange={e => {
                       const next = e.target.value;
@@ -541,6 +557,7 @@ export default function AddProductModal({ isOpen, onClose, onSave, initialData =
                     }}
                     className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-lg border border-stone-300 focus:outline-none focus:border-[color:var(--brand-primary)] bg-white cursor-pointer"
                   >
+                    <option value="" disabled>Choose a category</option>
                     {CATEGORY_GROUPS.map((g) => {
                       const inGroup = allCategories.filter((c) => groupOf(c) === g.id);
                       if (inGroup.length === 0) return null;
@@ -554,6 +571,11 @@ export default function AddProductModal({ isOpen, onClose, onSave, initialData =
                       );
                     })}
                   </select>
+                  {categoryFor(formData.category) && (
+                    <p className="mt-1.5 text-xs text-[color:var(--brand-primary)]">
+                      Customers will see it under <strong>{groupLabel(groupOf(categoryFor(formData.category)))} › {categoryFor(formData.category).name}</strong>
+                    </p>
+                  )}
                 </div>
 
                 {/* Sold by (unit) */}
@@ -716,7 +738,10 @@ export default function AddProductModal({ isOpen, onClose, onSave, initialData =
                       onChange={e => setFormData({ 
                         ...formData, 
                         isBestseller: e.target.checked,
-                        badge: e.target.checked && !formData.badge ? 'BESTSELLER' : formData.badge
+                        // unticking also takes the BESTSELLER label off the photo
+                        badge: e.target.checked
+                          ? (formData.badge || 'BESTSELLER')
+                          : (formData.badge === 'BESTSELLER' ? '' : formData.badge)
                       })}
                       className="w-4 h-4 mt-0.5 rounded text-[color:var(--brand-primary)] focus:ring-[color:var(--brand-primary)] accent-[color:var(--brand-primary)] cursor-pointer"
                     />
@@ -725,7 +750,7 @@ export default function AddProductModal({ isOpen, onClose, onSave, initialData =
                         <span>Include this product in Bestseller section</span>
                       </p>
                       <p className="text-[length:calc(11px*var(--fs))] text-stone-500 mt-0.5 leading-relaxed">
-                        When enabled, this product automatically displays on the User App homepage in the <strong>"Our Bestsellers"</strong> carousel.
+                        Shows it first in its section, with a <strong>BESTSELLER</strong> label. Tick only your best selling items.
                       </p>
                     </div>
                   </label>

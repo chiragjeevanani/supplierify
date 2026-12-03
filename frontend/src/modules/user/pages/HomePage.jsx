@@ -11,22 +11,6 @@ import { useStoreRules } from '../../../hooks/useStoreRules';
 import { CATEGORY_GROUPS, groupOf, productInCategory } from '../../../utils/categoryGroups';
 import { buildGeneralEnquiry, buildWhatsAppUrl } from '../../../utils/whatsapp';
 
-function SectionHeader({ title, subtitle, to, linkLabel = 'View All' }) {
-  return (
-    <div className="flex items-center justify-between gap-3 mb-4">
-      <div className="min-w-0">
-        <h2 className="font-serif text-xl sm:text-2xl font-bold text-[color:var(--brand-primary)]">{title}</h2>
-        {subtitle && <p className="text-xs sm:text-sm text-stone-500 mt-0.5 line-clamp-1">{subtitle}</p>}
-      </div>
-      {to && (
-        <Link to={to} className="shrink-0 text-sm font-bold text-[color:var(--brand-accent-darker)] hover:text-[color:var(--brand-primary)] inline-flex items-center gap-1">
-          {linkLabel} <ArrowRight className="w-4 h-4" />
-        </Link>
-      )}
-    </div>
-  );
-}
-
 export default function HomePage() {
   const { products = [], categories: rawCategories = [], refreshProducts } = useAdmin();
   const rules = useStoreRules();
@@ -56,20 +40,11 @@ export default function HomePage() {
           if (!seen.has(key) && productInCategory(p, c)) { seen.add(key); items.push(p); }
         });
       });
+      items.sort((a, b) => Number(Boolean(b.isFeatured || b.isBestseller)) - Number(Boolean(a.isFeatured || a.isBestseller)));
       const chips = cats.filter((c) => products.some((p) => productInCategory(p, c)));
       return { group: g, items, chips };
     }).filter((s) => s.items.length > 0);
   }, [categories, products]);
-
-  const featured = useMemo(() => {
-    const picked = products.filter((p) => p.isFeatured);
-    return (picked.length ? picked : products).slice(0, 4);
-  }, [products]);
-
-  const popular = useMemo(() => {
-    const picked = products.filter((p) => p.isBestseller);
-    return (picked.length ? picked : products).slice(0, 4);
-  }, [products]);
 
   const waUrl = buildWhatsAppUrl(rules.whatsappNumber, buildGeneralEnquiry({ greeting: rules.whatsappGreeting }));
 
@@ -175,30 +150,6 @@ export default function HomePage() {
           </div>
         </section>
       ))}
-
-      {/* Featured */}
-      {featured.length > 0 && (
-        <section aria-label="Top featured products">
-          <SectionHeader title="Top Featured Products" to="/shop" />
-          <div className="grid grid-cols-1 min-[540px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
-            {featured.map((p, i) => (
-              <ProductCard key={p._id || p.id || p.slug} product={p} priority={i < 2} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Popular */}
-      {popular.length > 0 && (
-        <section aria-label="Most popular products">
-          <SectionHeader title="Most Popular Products" to="/shop" />
-          <div className="grid grid-cols-1 min-[540px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
-            {popular.map((p) => (
-              <ProductCard key={p._id || p.id || p.slug} product={p} />
-            ))}
-          </div>
-        </section>
-      )}
 
       {products.length === 0 && (
         <section className="rounded-xl bg-white border border-dashed border-[color:var(--brand-accent)] p-8 text-center text-stone-600">

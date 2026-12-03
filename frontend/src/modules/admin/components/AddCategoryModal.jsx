@@ -5,7 +5,7 @@ import { uploadApi } from '../../../utils/api';
 import { compressImageFile } from '../../../utils/compressImage';
 import { resolveProductImage } from '../../../utils/productImage';
 
-export default function AddCategoryModal({ isOpen, onClose, onSave, initialData = null, defaultGroup = 'dry-fruits' }) {
+export default function AddCategoryModal({ isOpen, onClose, onSave, initialData = null, defaultGroup = '' }) {
   const [formData, setFormData] = useState({
     name: '',
     slug: '',
@@ -49,7 +49,7 @@ export default function AddCategoryModal({ isOpen, onClose, onSave, initialData 
           image: '',
           subtext: '',
           badge: 'Popular',
-          group: defaultGroup || 'dry-fruits',
+          group: defaultGroup || '',
           popular: true
         });
         setShowUrlInput(false);
@@ -106,6 +106,10 @@ export default function AddCategoryModal({ isOpen, onClose, onSave, initialData 
     e.preventDefault();
     if (!formData.name.trim()) {
       alert('Please enter a category name');
+      return;
+    }
+    if (!formData.group) {
+      alert('Please choose a section.');
       return;
     }
 
@@ -251,10 +255,12 @@ export default function AddCategoryModal({ isOpen, onClose, onSave, initialData 
           <div>
             <label className="block text-xs font-semibold text-stone-700 mb-1">Section *</label>
             <select
-              value={formData.group || 'dry-fruits'}
+              required
+              value={formData.group || ''}
               onChange={(e) => setFormData({ ...formData, group: e.target.value })}
               className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-stone-300 bg-white focus:outline-none focus:border-[color:var(--brand-primary)] cursor-pointer"
             >
+              <option value="" disabled>Choose a section</option>
               {CATEGORY_GROUPS.map((g) => (
                 <option key={g.id} value={g.id}>{g.label}</option>
               ))}
