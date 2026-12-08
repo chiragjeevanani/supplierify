@@ -82,20 +82,18 @@ const couponSchema = new mongoose.Schema(
 couponSchema.index({ status: 1, startDate: 1, endDate: 1 });
 
 // Pre-save hook: Normalize code and validate dates/values
-couponSchema.pre('save', function (next) {
+couponSchema.pre('save', function () {
   if (this.code) {
     this.code = this.code.trim().toUpperCase();
   }
 
   if (this.discountType === 'PERCENTAGE' && this.discountValue > 100) {
-    return next(new Error('Percentage discount cannot exceed 100%'));
+    throw new Error('Percentage discount cannot exceed 100%');
   }
 
   if (this.endDate && this.startDate && new Date(this.endDate) < new Date(this.startDate)) {
-    return next(new Error('End date cannot be before the start date'));
+    throw new Error('End date cannot be before the start date');
   }
-
-  next();
 });
 
 export const Coupon = mongoose.model('Coupon', couponSchema);

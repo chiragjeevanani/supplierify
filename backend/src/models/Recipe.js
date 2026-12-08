@@ -84,14 +84,13 @@ const recipeSchema = new mongoose.Schema(
 );
 
 // Auto-generate slug from title
-recipeSchema.pre('save', function (next) {
+recipeSchema.pre('save', function () {
   if (this.isModified('title') && !this.slug) {
     this.slug = this.title
       .toLowerCase()
       .replace(/[^\w ]+/g, '')
       .replace(/ +/g, '-');
   }
-  next();
 });
 
 const Recipe = mongoose.model('Recipe', recipeSchema);

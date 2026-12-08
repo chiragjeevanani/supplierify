@@ -115,13 +115,12 @@ const categorySchema = new mongoose.Schema(
 );
 
 // Keep order and sortOrder in sync
-categorySchema.pre('save', function (next) {
+categorySchema.pre('save', function () {
   if (this.sortOrder !== undefined && this.order === undefined) {
     this.order = this.sortOrder;
   } else if (this.order !== undefined && this.sortOrder === undefined) {
     this.sortOrder = this.order;
   }
-  next();
 });
 
 export const Category = mongoose.model('Category', categorySchema);
