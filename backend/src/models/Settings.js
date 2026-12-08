@@ -306,7 +306,7 @@ const settingsSchema = new mongoose.Schema(
 );
 
 // Ensure composite hubAddress stays consistent if individual warehouse components are updated
-settingsSchema.pre('save', function (next) {
+settingsSchema.pre('save', function () {
   if (this.isModified('warehouseName') || this.isModified('warehouseAddress') || this.isModified('warehouseCity') || this.isModified('warehouseState') || this.isModified('warehousePincode')) {
     if (!this.isModified('hubAddress') || !this.hubAddress) {
       this.hubAddress = `${this.warehouseName}, ${this.warehouseAddress}, ${this.warehouseCity}, ${this.warehouseState} - ${this.warehousePincode}`;
@@ -324,7 +324,6 @@ settingsSchema.pre('save', function (next) {
   } else if (this.isModified('storePhone') && !this.isModified('supportPhone')) {
     this.supportPhone = this.storePhone;
   }
-  next();
 });
 
 export const Settings = mongoose.model('Settings', settingsSchema);
